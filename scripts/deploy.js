@@ -74,8 +74,8 @@ function main() {
 
   // 获取前端产物（可选）：从官方前端 OpenList-Frontend 获取构建产物
   if (!skipBuild) {
-    console.log("\n[构建] 正在获取官方前端构建产物 ...")
-    run("node scripts/fetch-frontend.mjs")
+    console.log("\n[构建] 正在准备前端构建产物 ...")
+    run("npm run fetch:frontend")
   } else {
     console.log("\n[构建] 跳过前端构建（--skip-build）")
   }

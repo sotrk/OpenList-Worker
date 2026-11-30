@@ -21,6 +21,7 @@ on:
       - "api/**"
       - "functions/**"
       - "scripts/**"
+      - "branding/**"
       - "middleware.js"
       - "edgeone.json"
       - "wrangler.jsonc"
@@ -33,6 +34,7 @@ on:
       - "api/**"
       - "functions/**"
       - "scripts/**"
+      - "branding/**"
       - "middleware.js"
       - "edgeone.json"
       - "wrangler.jsonc"
@@ -68,8 +70,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Fetch official frontend dist
-        run: node scripts/fetch-frontend.mjs
+      - name: Build the BOYAO frontend
+        run: pnpm run fetch:frontend
 
       - name: Build edge/serverless artifacts
         run: node scripts/build-edge.mjs
@@ -78,6 +80,7 @@ jobs:
         run: |
           set -e
           test -f dist/index.html
+          find dist/assets -maxdepth 1 -name 'boyao-wheel-*.webp' -print -quit | grep -q .
           test -f "dist-server/api/[...route].js"
           test -f "cloud-functions/[[default]].js"
           echo "OK: dist/index.html、dist-server/api/[...route].js、cloud-functions/[[default]].js 均已生成"

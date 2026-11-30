@@ -1,5 +1,5 @@
 /**
- * 从官方前端 OpenList-Frontend 获取构建产物 (dist/)。
+ * 获取 OpenList-Frontend 构建产物 (dist/)，或通过 --boyao 构建 BOYAO 定制版。
  *
  * OpenListNext(TSWorker) 后端不再维护内嵌前端源码，前端统一由官方仓库
  * OpenList-Frontend 提供（通过 backend 字段在运行时探测 GO/TS 模式）。
@@ -32,6 +32,7 @@
  *   FRONTEND_REPO=../OpenList-Frontend node scripts/fetch-frontend.mjs
  *   FRONTEND_VERSION=4.2.6 node scripts/fetch-frontend.mjs
  *   FRONTEND_BUILD_FROM_SOURCE=1 node scripts/fetch-frontend.mjs
+ *   node scripts/fetch-frontend.mjs --boyao
  *   node scripts/fetch-frontend.mjs
  */
 
@@ -45,10 +46,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // 始终以仓库根目录为基准（无论从哪个 cwd 调用）
 const ROOT = path.resolve(__dirname, "..")
 const DEST = path.join(ROOT, "dist")
+const BOYAO_BRANDING = path.join(ROOT, "branding", "boyao")
+const BOYAO_FRONTEND_REVISION = "2ee108fda6fb1bbaafb0a85e23ee28ae016d2970"
 
+const UPSTREAM_FRONTEND = "https://github.com/OpenListTeam/OpenList-Frontend.git"
 const OFFICIAL_REPO_URL =
-  process.env.FRONTEND_GIT_URL ||
-  "https://github.com/OpenListTeam/OpenList-Frontend.git"
+  process.env.FRONTEND_GIT_URL || UPSTREAM_FRONTEND
 const OFFICIAL_REPO_REF = process.env.FRONTEND_GIT_REF || "main"
 
 // 已发布 dist 的来源（默认路径）。ASSET_URLS 指向的 CDN 提供的正是这份 npm
@@ -249,8 +252,13 @@ function stampFrontendVersion(src) {
  *
  * 翻译下载失败不阻塞构建（回退为英文），与前端 build.sh 的 `|| true` 语义一致。
  */
-function fetchI18n(repo) {
+function fetchI18n(repo, archive) {
   const langDir = path.join(repo, "src", "lang")
+  if (archive) {
+    run(`tar -xzf "${archive}" -C "${langDir}"`)
+    run("node ./scripts/i18n.mjs", { cwd: repo })
+    return
+  }
   if (!fs.existsSync(langDir)) {
     console.warn(
       "  [fetch-frontend] repo missing src/lang, skipping i18n fetch",
@@ -274,7 +282,7 @@ function fetchI18n(repo) {
 }
 
 /** 在本地前端仓库中 install + build，并取 dist 产物 */
-function buildLocalRepo(repo) {
+function buildLocalRepo(repo, translations) {
   const abs = path.resolve(repo)
   if (!fs.existsSync(path.join(abs, "package.json"))) {
     throw new Error(`Directory is not a frontend repo: ${abs}`)
@@ -294,7 +302,7 @@ function buildLocalRepo(repo) {
     )
     install(" --trust-lockfile")
   }
-  fetchI18n(abs)
+  fetchI18n(abs, translations)
   // 关键修复：前后端默认同源部署，官方前端 VITE_API_URL 的语义是「API 服务器
   // 基础 URL」，正确值为 "/"（同源，config.ts 会转成 location.origin）。若外部
   // 环境（如 EdgeOne 控制台环境变量）误设 VITE_API_URL=/api，官方前端会拼成
@@ -305,6 +313,34 @@ function buildLocalRepo(repo) {
     env: { ...process.env, VITE_API_URL: "/" },
   })
   replaceDist(path.join(abs, "dist"))
+}
+
+function buildBoyaoFrontend() {
+  const checkout = fs.mkdtempSync(path.join(os.tmpdir(), "openlist-boyao-"))
+  const gitOptions = { cwd: checkout }
+  const patchFile = path.join(BOYAO_BRANDING, "login.patch")
+  try {
+    run("git init --quiet", gitOptions)
+    run(
+      `git fetch --depth 1 ${UPSTREAM_FRONTEND} ${BOYAO_FRONTEND_REVISION}`,
+      gitOptions,
+    )
+    run(
+      "git -c core.autocrlf=false checkout --quiet --detach FETCH_HEAD",
+      gitOptions,
+    )
+    run(
+      `git -c core.autocrlf=false apply --whitespace=error "${patchFile}"`,
+      gitOptions,
+    )
+    const login = path.join(checkout, "src", "pages", "login")
+    for (const file of ["boyao-logo.svg", "boyao-wheel.webp"]) {
+      fs.copyFileSync(path.join(BOYAO_BRANDING, file), path.join(login, file))
+    }
+    buildLocalRepo(checkout, path.join(BOYAO_BRANDING, "openlist-i18n.tar.gz"))
+  } finally {
+    fs.rmSync(checkout, { recursive: true, force: true, maxRetries: 3 })
+  }
 }
 
 /**
@@ -363,7 +399,7 @@ async function fetchPublishedDist() {
 }
 
 async function main() {
-  console.log("[fetch-frontend] Fetching official frontend build artifacts...")
+  console.log("[fetch-frontend] Preparing frontend build artifacts...")
 
   // 1. 本地已构建产物目录（显式指定）
   const localDist = process.env.FRONTEND_DIST
@@ -378,6 +414,11 @@ async function main() {
   const localRepo = process.env.FRONTEND_REPO
   if (localRepo) {
     buildLocalRepo(localRepo)
+    return
+  }
+
+  if (process.argv.includes("--boyao")) {
+    buildBoyaoFrontend()
     return
   }
 

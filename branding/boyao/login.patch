@@ -1,0 +1,615 @@
+diff --git a/src/pages/login/index.tsx b/src/pages/login/index.tsx
+index d8f4cab..f3254a4 100644
+--- a/src/pages/login/index.tsx
++++ b/src/pages/login/index.tsx
+@@ -1,8 +1,5 @@
+ import {
+-  Image,
+-  Center,
+   Flex,
+-  Heading,
+   Text,
+   Input,
+   Button,
+@@ -13,6 +10,7 @@ import {
+   Icon,
+ } from "@hope-ui/solid"
+ import { createMemo, createSignal, Show, onMount, onCleanup } from "solid-js"
++import { currentLang } from "~/app/i18n"
+ import { SwitchColorMode, SwitchLanguageWhite } from "~/components"
+ import { useFetch, useLoading, useT, useTitle, useRouter } from "~/hooks"
+ import {
+@@ -25,23 +23,47 @@ import {
+   hashPwd,
+ } from "~/utils"
+ import { PResp, Resp } from "~/types"
+-import LoginBg from "./LoginBg"
+ import { createStorageSignal } from "@solid-primitives/storage"
+ import { getSetting, getSettingBool } from "~/store"
+ import { SSOLogin } from "./SSOLogin"
+ import { IoFingerPrint } from "solid-icons/io"
++import brandLogo from "./boyao-logo.svg"
++import wheelPhoto from "./boyao-wheel.webp"
++import styles from "./Login.module.css"
++
++const brandCopy = {
++  en: {
++    title: "BOYAO Drive",
++    username: "Username",
++    password: "Password",
++    otp: "Verification code",
++  },
++  "zh-CN": {
++    title: "BOYAO 企业网盘",
++    username: "账号",
++    password: "密码",
++    otp: "验证码",
++  },
++  "zh-TW": {
++    title: "BOYAO 企業網盤",
++    username: "帳號",
++    password: "密碼",
++    otp: "驗證碼",
++  },
++}
++
+ const supported = () =>
+   !!globalThis.PublicKeyCredential?.parseRequestOptionsFromJSON
+ 
+ const Login = () => {
+-  const logos = getSetting("logo").split("\n")
+-  const logo = useColorModeValue(logos[0], logos.pop())
+   const t = useT()
+-  const title = createMemo(() => {
+-    return `${t("login.login_to")} ${getSetting("site_title")}`
++  const copy = createMemo(() => {
++    const language = currentLang()
++    if (language === "zh-CN" || language === "zh-TW") return brandCopy[language]
++    return brandCopy.en
+   })
+-  useTitle(title)
+-  const bgColor = useColorModeValue("white", "$neutral1")
++  useTitle(() => copy().title)
++  const theme = useColorModeValue("light", "dark")
+   const [username, setUsername] = createSignal(
+     localStorage.getItem("username") || "",
+   )
+@@ -227,153 +249,177 @@ const Login = () => {
+   }
+ 
+   return (
+-    <Center zIndex="$docked" w="$full" h="100vh">
+-      <VStack
+-        bgColor={bgColor()}
+-        rounded="$xl"
+-        p="24px"
+-        w={{
+-          "@initial": "90%",
+-          "@sm": "364px",
+-        }}
+-        spacing="$4"
+-      >
+-        <Flex alignItems="center" justifyContent="space-around">
+-          <Image mr="$2" boxSize="$12" src={logo()} />
+-          <Heading color="$info9" fontSize="$2xl">
+-            {title()}
+-          </Heading>
+-        </Flex>
+-        <Show
+-          when={!needOpt()}
+-          fallback={
+-            <Input
+-              id="totp"
+-              name="otp"
+-              placeholder={t("login.otp-tips")}
+-              value={opt()}
+-              onInput={(e) => {
+-                const code = e.currentTarget.value
+-                setOpt(code)
+-                if (/^\d{6}$/.test(code)) {
+-                  void Login()
+-                }
+-              }}
+-              onKeyDown={(e) => {
+-                if (e.key === "Enter") {
+-                  Login()
+-                }
+-              }}
+-            />
+-          }
+-        >
+-          <Input
+-            name="username"
+-            placeholder={t("login.username-tips")}
+-            value={username()}
+-            onInput={(e) => setUsername(e.currentTarget.value)}
+-          />
+-          <Show when={!useauthn()}>
+-            <Input
+-              name="password"
+-              placeholder={t("login.password-tips")}
+-              type="password"
+-              value={password()}
+-              onInput={(e) => setPassword(e.currentTarget.value)}
+-              onKeyDown={(e) => {
+-                if (e.key === "Enter") {
+-                  Login()
++    <main class={styles.login} data-theme={theme()}>
++      <div class={styles.brand}>
++        <img
++          class={styles.wheel}
++          src={wheelPhoto}
++          alt=""
++          fetchpriority="high"
++        />
++        <img class={styles.logo} src={brandLogo} alt="BOYAO Wheels" />
++      </div>
++      <section class={styles.panel} aria-labelledby="boyao-login-title">
++        <VStack class={styles.form} alignItems="stretch" spacing="$4">
++          <h1 id="boyao-login-title" class={styles.title}>
++            {copy().title}
++          </h1>
++          <Show
++            when={!needOpt()}
++            fallback={
++              <div class={styles.field}>
++                <label for="totp">{copy().otp}</label>
++                <Input
++                  id="totp"
++                  name="otp"
++                  class={styles.input}
++                  placeholder={t("login.otp-tips")}
++                  value={opt()}
++                  inputMode="numeric"
++                  autocomplete="one-time-code"
++                  onInput={(e) => {
++                    const code = e.currentTarget.value
++                    setOpt(code)
++                    if (/^\d{6}$/.test(code)) {
++                      void Login()
++                    }
++                  }}
++                  onKeyDown={(e) => {
++                    if (e.key === "Enter") {
++                      Login()
++                    }
++                  }}
++                />
++              </div>
++            }
++          >
++            <div class={styles.field}>
++              <label for="boyao-username">{copy().username}</label>
++              <Input
++                id="boyao-username"
++                name="username"
++                class={styles.input}
++                autocomplete="username"
++                placeholder={t("login.username-tips")}
++                value={username()}
++                onInput={(e) => setUsername(e.currentTarget.value)}
++              />
++            </div>
++            <Show when={!useauthn()}>
++              <div class={styles.field}>
++                <label for="boyao-password">{copy().password}</label>
++                <Input
++                  id="boyao-password"
++                  name="password"
++                  class={styles.input}
++                  autocomplete="current-password"
++                  placeholder={t("login.password-tips")}
++                  type="password"
++                  value={password()}
++                  onInput={(e) => setPassword(e.currentTarget.value)}
++                  onKeyDown={(e) => {
++                    if (e.key === "Enter") {
++                      Login()
++                    }
++                  }}
++                />
++              </div>
++            </Show>
++            <Flex
++              w="$full"
++              fontSize="$sm"
++              justifyContent="space-between"
++              alignItems="center"
++              class={styles.options}
++            >
++              <Checkbox
++                checked={remember() === "true"}
++                onChange={() =>
++                  setRemember(remember() === "true" ? "false" : "true")
+                 }
+-              }}
+-            />
++              >
++                {t("login.remember")}
++              </Checkbox>
++              <Text
++                as="a"
++                target="_blank"
++                rel="noopener noreferrer"
++                href={t("login.forget_url")}
++              >
++                {t("login.forget")}
++              </Text>
++            </Flex>
+           </Show>
+-          <Flex
+-            px="$1"
+-            w="$full"
+-            fontSize="$sm"
+-            color="$neutral10"
+-            justifyContent="space-between"
+-            alignItems="center"
+-          >
++          <Show when={ldapLoginEnabled}>
+             <Checkbox
+-              checked={remember() === "true"}
+-              onChange={() =>
+-                setRemember(remember() === "true" ? "false" : "true")
+-              }
+-            >
+-              {t("login.remember")}
+-            </Checkbox>
+-            <Text as="a" target="_blank" href={t("login.forget_url")}>
+-              {t("login.forget")}
+-            </Text>
+-          </Flex>
+-        </Show>
+-        <HStack w="$full" spacing="$2">
+-          <Show when={!useauthn()}>
+-            <Button
+-              colorScheme="primary"
+               w="$full"
+-              onClick={() => {
+-                if (needOpt()) {
+-                  setOpt("")
+-                } else {
+-                  setUsername("")
+-                  setPassword("")
+-                }
+-              }}
++              checked={useLdap() === true}
++              onChange={() => setUseLdap(!useLdap())}
+             >
+-              {t("login.clear")}
+-            </Button>
++              {ldapLoginTips}
++            </Checkbox>
+           </Show>
+-          <Button w="$full" loading={loading()} onClick={Login}>
++          <Button
++            class={styles.submit}
++            w="$full"
++            loading={loading()}
++            onClick={Login}
++          >
+             {t("login.login")}
+           </Button>
+-        </HStack>
+-        <Show when={ldapLoginEnabled}>
+-          <Checkbox
++          <HStack
++            class={styles.actions}
+             w="$full"
+-            checked={useLdap() === true}
+-            onChange={() => setUseLdap(!useLdap())}
++            justifyContent="space-between"
++            spacing="$2"
+           >
+-            {ldapLoginTips}
+-          </Checkbox>
+-        </Show>
+-        <Button
+-          w="$full"
+-          colorScheme="accent"
+-          onClick={() => {
+-            changeToken()
+-            to(
+-              decodeURIComponent(searchParams.redirect || base_path || "/"),
+-              true,
+-            )
+-          }}
+-        >
+-          {t("login.use_guest")}
+-        </Button>
+-        <Flex
+-          mt="$2"
+-          justifyContent="space-evenly"
+-          alignItems="center"
+-          color="$neutral10"
+-          w="$full"
+-        >
+-          <SwitchLanguageWhite />
+-          <SwitchColorMode />
+-          <SSOLogin />
+-          <Show when={AuthnSignEnabled}>
+-            <Icon
+-              cursor="pointer"
+-              boxSize="$8"
+-              as={IoFingerPrint}
+-              p="$0_5"
+-              onclick={AuthnSwitch}
+-            />
+-          </Show>
+-        </Flex>
+-      </VStack>
+-      <LoginBg />
+-    </Center>
++            <Button
++              class={styles.linkButton}
++              variant="ghost"
++              onClick={() => {
++                changeToken()
++                to(
++                  decodeURIComponent(searchParams.redirect || base_path || "/"),
++                  true,
++                )
++              }}
++            >
++              {t("login.use_guest")}
++            </Button>
++            <Show when={!useauthn()}>
++              <Button
++                class={styles.linkButton}
++                variant="ghost"
++                onClick={() => {
++                  if (needOpt()) {
++                    setOpt("")
++                  } else {
++                    setUsername("")
++                    setPassword("")
++                  }
++                }}
++              >
++                {t("login.clear")}
++              </Button>
++            </Show>
++          </HStack>
++          <Flex class={styles.tools} alignItems="center" w="$full">
++            <SwitchLanguageWhite />
++            <SwitchColorMode />
++            <SSOLogin />
++            <Show when={AuthnSignEnabled}>
++              <Icon
++                cursor="pointer"
++                boxSize="$8"
++                as={IoFingerPrint}
++                p="$0_5"
++                onclick={AuthnSwitch}
++              />
++            </Show>
++          </Flex>
++        </VStack>
++      </section>
++    </main>
+   )
+ }
+ 
+diff --git a/src/pages/login/Login.module.css b/src/pages/login/Login.module.css
+new file mode 100644
+index 0000000..144077e
+--- /dev/null
++++ b/src/pages/login/Login.module.css
+@@ -0,0 +1,218 @@
++.login {
++  --paper: #f3f2ef;
++  --ink: #1b1c1e;
++  --muted: #5c5b59;
++  --line: #d4d2cd;
++  --field: #fff;
++  --accent: #c42127;
++
++  display: grid;
++  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
++  min-height: 100vh;
++  min-height: 100svh;
++  background: var(--paper);
++  color: var(--ink);
++  font-family:
++    "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
++}
++
++.login[data-theme="dark"] {
++  --paper: #1c1e20;
++  --ink: #f4f3f1;
++  --muted: #bab8b4;
++  --line: #525354;
++  --field: #252729;
++}
++
++.brand {
++  position: relative;
++  min-width: 0;
++  overflow: hidden;
++  isolation: isolate;
++  background: #101214;
++}
++
++.brand::after {
++  position: absolute;
++  inset: 0;
++  background: linear-gradient(
++    155deg,
++    #0e1013 0%,
++    #0e101388 20%,
++    transparent 60%
++  );
++  content: "";
++}
++
++.wheel {
++  position: absolute;
++  width: 100%;
++  height: 100%;
++  object-fit: cover;
++  object-position: 75% center;
++}
++
++.logo {
++  position: absolute;
++  z-index: 1;
++  top: clamp(28px, 4.4vw, 68px);
++  left: clamp(28px, 4.4vw, 68px);
++  width: clamp(132px, 13vw, 188px);
++  height: auto;
++}
++
++.panel {
++  display: grid;
++  place-items: center;
++  min-width: 0;
++  padding: 52px clamp(32px, 6vw, 104px);
++}
++
++.panel .form {
++  width: 100%;
++  max-width: 400px;
++}
++
++.title {
++  margin: 0 0 14px;
++  font:
++    760 clamp(28px, 3.1vw, 44px) / 1.15 "Segoe UI",
++    "PingFang SC",
++    "Microsoft YaHei",
++    system-ui,
++    sans-serif;
++  letter-spacing: -0.045em;
++  text-wrap: balance;
++}
++
++.field {
++  display: grid;
++  gap: 7px;
++}
++
++.field label {
++  font-size: 14px;
++  font-weight: 650;
++}
++
++.login .input {
++  min-height: 50px;
++  border: 1px solid var(--line);
++  border-radius: 5px;
++  background: var(--field);
++  color: var(--ink);
++  font-size: 16px;
++}
++
++.login .input::placeholder {
++  color: var(--muted);
++  opacity: 1;
++}
++
++.login .input:focus {
++  border-color: var(--accent);
++  box-shadow: 0 0 0 1px var(--accent);
++}
++
++.login .options {
++  min-height: 28px;
++  flex-wrap: wrap;
++  gap: 8px 16px;
++  color: var(--muted);
++}
++
++.options a:hover {
++  text-decoration: underline;
++}
++
++.login .submit {
++  min-height: 50px;
++  border-radius: 5px;
++  background: var(--accent);
++  color: #fff;
++  font-weight: 700;
++}
++
++.login .submit:hover {
++  background: #aa1c23;
++}
++
++.login .actions {
++  flex-wrap: wrap;
++}
++
++.login .linkButton {
++  min-height: 36px;
++  padding-inline: 0;
++  background: transparent;
++  color: var(--muted);
++  white-space: normal;
++  text-align: start;
++  font-size: 14px;
++  font-weight: 550;
++}
++
++.login .linkButton:hover {
++  color: var(--ink);
++  text-decoration: underline;
++}
++
++.login .tools {
++  min-height: 49px;
++  gap: 15px;
++  border-top: 1px solid var(--line);
++  padding-top: 12px;
++  color: var(--muted);
++}
++
++/* The upstream language menu renders in a portal outside the login page. */
++:global(body):has(.login) :global(.hope-menu__content) {
++  max-height: min(220px, 44vh);
++  overscroll-behavior: contain;
++}
++
++.login button:focus-visible,
++.login a:focus-visible,
++.login svg:focus-visible {
++  outline: 2px solid var(--accent);
++  outline-offset: 3px;
++}
++
++@media (max-width: 720px) {
++  .login {
++    grid-template-columns: minmax(0, 1fr);
++    grid-template-rows: auto 1fr;
++  }
++
++  .brand {
++    min-height: clamp(119px, 34vw, 172px);
++  }
++
++  .wheel {
++    object-position: center 49%;
++  }
++
++  .brand::after {
++    background: linear-gradient(
++      90deg,
++      #0e1013 0%,
++      #0e101373 56%,
++      transparent 85%
++    );
++  }
++
++  .logo {
++    top: 25px;
++    left: 25px;
++    width: 122px;
++  }
++
++  .panel {
++    align-items: start;
++    padding: 30px 25px 22px;
++  }
++
++  .title {
++    margin-bottom: 6px;
++  }
++}
